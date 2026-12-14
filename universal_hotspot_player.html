@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Universal Slide & Video Hotspot Player</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #090d16;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .stage {
+      position: relative;
+      width: min(92vw, 440px);
+      aspect-ratio: 1080 / 1350;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #111827;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+    .stage img,
+    .stage video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .hotspot {
+      position: absolute;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 0.9rem;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.16);
+      border: 2px solid rgba(251, 191, 36, 0.85);
+      backdrop-filter: blur(2px);
+      cursor: pointer;
+    }
+    .hotspot:hover {
+      background: rgba(245, 158, 11, 0.32);
+    }
+  </style>
+</head>
+<body>
+  <div id="stage" class="stage"></div>
+
+  <script>
+    /**
+     * Pass ?type=image&src=slide_last.png&cta={"url":"https://example.com","label":"Claim Audit","x0":80,"y0":1080,"x1":1000,"y1":1220,"canvas_width":1080,"canvas_height":1350}
+     * or ?type=video&src=final_deck.mp4&cta={...,"start_sec":12,"end_sec":18}
+     */
+    const params = new URLSearchParams(window.location.search);
+    const mediaType = params.get("type") || "image";
+    const src = params.get("src") || "";
+    const ctaRaw = params.get("cta") || "";
+
+    const stage = document.getElementById("stage");
+    let cta = null;
+    try {
+      cta = ctaRaw ? JSON.parse(ctaRaw) : null;
+    } catch (_) {
+      cta = null;
+    }
+
+    let mediaEl = null;
+    if (mediaType === "video") {
+      mediaEl = document.createElement("video");
+      mediaEl.src = src;
+      mediaEl.controls = true;
+      mediaEl.playsInline = true;
+    } else {
+      mediaEl = document.createElement("img");
+      mediaEl.src = src;
+      mediaEl.alt = "Interactive Slide";
+    }
+    stage.appendChild(mediaEl);
+
+    if (cta && cta.url) {
+      const cw = cta.canvas_width || 1080;
+      const ch = cta.canvas_height || 1350;
+      const link = document.createElement("a");
+      link.className = "hotspot";
+      link.href = cta.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = cta.label || "Open Link";
+      link.style.left = `${(cta.x0 / cw) * 100}%`;
+      link.style.top = `${(cta.y0 / ch) * 100}%`;
+      link.style.width = `${((cta.x1 - cta.x0) / cw) * 100}%`;
+      link.style.height = `${((cta.y1 - cta.y0) / ch) * 100}%`;
+
+      if (mediaType === "video") {
+        const startSec = Number(cta.start_sec ?? 0);
+        const endSec = Number(cta.end_sec ?? 999999);
+        mediaEl.addEventListener("timeupdate", () => {
+          const t = mediaEl.currentTime;
+          link.style.display = t >= startSec && t <= endSec ? "flex" : "none";
+        });
+      } else {
+        link.style.display = "flex";
+      }
+      stage.appendChild(link);
+    }
+  </script>
+</body>
+</html>
